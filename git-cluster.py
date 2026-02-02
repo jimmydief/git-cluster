@@ -28,13 +28,23 @@ def run_git_command(repo_path, command):
     return subprocess.check_output(["git", "-C", repo_path] + command).decode().strip().split('\n')
 
 
-def get_current_files(repo_path):
-    return set(run_git_command(repo_path, ["ls-tree", "-r", "HEAD", "--name-only"]))
+def get_current_files(repo_path, sparse_checkout_paths):
+    git_ls_tree_command_args = ["ls-tree", "-r", "HEAD", "--name-only"]
+    if sparse_checkout_paths:
+        git_ls_tree_command_args.append("--")
+        git_ls_tree_command_args.extend(sparse_checkout_paths)
+
+    return set(run_git_command(repo_path, git_ls_tree_command_args))
 
 
-def get_commits(repo_path):
-    commit_data = run_git_command(
-        repo_path, ["log", "--pretty=format:__commit__:%H", "--name-only"])
+def get_commits(repo_path, sparse_checkout_paths):
+    git_log_command_args = ["log", "--pretty=format:__commit__:%H", "--name-only"]
+    if sparse_checkout_paths:
+        git_log_command_args.append("--")
+        git_log_command_args.extend(sparse_checkout_paths)
+
+    commit_data = run_git_command(repo_path, git_log_command_args)
+
     commits = {}
     current_commit = None
     for line in commit_data:
@@ -308,6 +318,7 @@ def process_repository(args):
     output_file = args.output
     using_gpu = args.use_gpu
     using_cache = args.cache
+    sparse = args.sparse
 
     np.random.seed(42)  # You can use any integer as the seed value
 
@@ -341,14 +352,24 @@ def process_repository(args):
                 print("Invalid repo path or URL")
                 exit(1)
 
+            if sparse:
+                sparse_checkout_paths = run_git_command(
+                    repo_path, ["sparse-checkout", "list"]
+                )
+                print(
+                    f"Filtering based on sparse checkout paths: {sparse_checkout_paths}"
+                )
+
             print("Extracting commit information...")
-            commits = get_commits(repo_path)
+            commits = get_commits(repo_path, sparse_checkout_paths)
 
             # filter to current files
-            current_files = get_current_files(repo_path)
-            commits = {file: hashes for file, hashes in commits.items(
-            ) if file in current_files and len(hashes) > 1}
-
+            current_files = get_current_files(repo_path, sparse_checkout_paths)
+            commits = {
+                file: hashes
+                for file, hashes in commits.items()
+                if file in current_files and len(hashes) > 1
+            }
         # Create distance matrix
         file_names = np.array(list(commits.keys()))
         N = len(file_names)
@@ -446,6 +467,8 @@ if __name__ == "__main__":
                         help='Use GPU for computations (ARM MacOS only)')
     parser.add_argument('-c', '--cache', action='store_true',
                         help='Cache distance matrix for future reuse')
+    parser.add_argument("--sparse", action="store_true",
+                        help="Only include files that are present in the sparse checkout")
 
     args = parser.parse_args()
 

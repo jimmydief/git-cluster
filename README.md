@@ -51,12 +51,13 @@ python git-cluster.py https://github.com/rust-lang/rust --use-gpu --use-cache
 
 ## Usage
 
-Run `python git-cluster.py` in the `git-cluter/` directory.
+Run `python git-cluster.py` in the `git-cluster/` directory.
 
 ```
 usage: git-cluster.py [-h] [-o OUTPUT]
                       [-n NUM_ITERATIONS]
                       [--use-gpu] [-c]
+                      [--sparse]
                       repo_path_or_url
 
 positional arguments:
@@ -77,6 +78,8 @@ options:
                         (ARM MacOS only)
   -c, --cache           Cache distance matrix
                         for future reuse
+  --sparse              Only include files that are
+                        present in the sparse checkout
 ```
 
 ## Method
